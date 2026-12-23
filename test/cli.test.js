@@ -38,3 +38,22 @@ test('invalid port exits non-zero with an error', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Invalid port: abc/);
 });
+
+test('generates a token using AWS credentials from env vars', () => {
+  const env = {
+    ...process.env,
+    AWS_ACCESS_KEY_ID: 'ENVKEY',
+    AWS_SECRET_ACCESS_KEY: 'envsecret',
+    AWS_SESSION_TOKEN: 'envsession',
+  };
+  delete env.AWS_PROFILE;
+  delete env.AWS_CREDENTIAL_EXPIRATION;
+  const result = spawnSync(
+    process.execPath,
+    [CLI_PATH, '--host', 'mydb.example.com', '--user', 'myuser', '--region', 'us-east-1'],
+    { encoding: 'utf8', env }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /X-Amz-Credential=ENVKEY%2F/);
+  assert.match(result.stdout, /X-Amz-Security-Token=envsession/);
+});

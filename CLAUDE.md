@@ -21,13 +21,13 @@ There is no build step or lint config in this repo. Tests use Node's built-in `n
 
 The package separates CLI concerns from logic so the token-generation code is reusable both as a CLI and as a library:
 
-- `lib/get-rds-auth-token.js` — core logic. Exports `getRdsAuthToken({ host, user, region, port })`, which validates inputs, resolves the AWS region (falls back to `AWS_REGION` / `AWS_DEFAULT_REGION` env vars), and calls `@aws-sdk/rds-signer`'s `Signer.getAuthToken()`. `DEFAULT_PORT` is `5432` (Postgres).
+- `lib/get-rds-auth-token.js` — core logic. Exports `getRdsAuthToken({ host, user, region, port, credentials })`, which validates inputs, resolves the AWS region (falls back to `AWS_REGION` / `AWS_DEFAULT_REGION` env vars), and calls `@aws-sdk/rds-signer`'s `Signer.getAuthToken()`. `DEFAULT_PORT` is `5432` (Postgres).
 - `bin/rds-iam-auth.js` — CLI entry point (has the shebang, referenced by `package.json`'s `bin` field). Hand-rolled arg parsing (no external CLI-parsing dependency) for `--host/-h`, `--user/-u`, `--region/-r`, `--port/-p`, `--help`. Calls into `lib/get-rds-auth-token.js` and prints the token to stdout, or prints usage/errors to stderr with a non-zero exit code.
 - `index.js` — programmatic entry point (`package.json`'s `main`). Just re-exports `getRdsAuthToken` and `DEFAULT_PORT` from `lib/`.
-- `test/get-rds-auth-token.test.js` — unit tests for `lib/get-rds-auth-token.js`'s validation logic (missing `host`/`user`, missing region). Doesn't cover the actual `Signer.getAuthToken()` call, since that needs real AWS credentials/network — that part is `@aws-sdk/rds-signer`'s responsibility, not ours.
-- `test/cli.test.js` — black-box tests for `bin/rds-iam-auth.js` that spawn it as a child process and assert on stdout/stderr/exit code for `--help`, missing/unknown args, and invalid `--port`. Doesn't exercise the success path for the same reason as above.
+- `test/get-rds-auth-token.test.js` — unit tests for `lib/get-rds-auth-token.js`'s validation logic (missing `host`/`user`, missing region, incomplete `credentials`) and credential sources (explicit object, provider function, env vars). Signing is offline, so these use fake credentials and assert on the generated token's query params.
+- `test/cli.test.js` — black-box tests for `bin/rds-iam-auth.js` that spawn it as a child process and assert on stdout/stderr/exit code for `--help`, missing/unknown args, invalid `--port`, and token generation from fake env var credentials.
 
-AWS credentials themselves are resolved via the default AWS SDK v3 credential chain (env vars, shared config/credentials file, EC2/ECS/Lambda role, etc.) — this package only handles producing the IAM auth token, not credential configuration.
+AWS credentials come from the optional `credentials` argument (static object or SDK provider function, passed through to `Signer`). When omitted, the default AWS SDK v3 credential chain applies (env vars including `AWS_SESSION_TOKEN`, shared config/credentials file, EC2/ECS/Lambda role, etc.); `AWS_PROFILE` takes precedence over the env var keys. The CLI intentionally has no credential flags, to keep secrets out of shell history and process listings.
 
 ## CI / Publishing
 

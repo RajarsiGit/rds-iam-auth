@@ -13,6 +13,13 @@ Options:
 
 AWS credentials are resolved via the default AWS SDK credential chain
 (environment variables, shared config/credentials file, EC2/ECS/Lambda role, etc).
+
+Environment variables:
+  AWS_ACCESS_KEY_ID       Access key ID
+  AWS_SECRET_ACCESS_KEY   Secret access key
+  AWS_SESSION_TOKEN       Session token (required for temporary credentials)
+
+If AWS_PROFILE is set, the profile takes precedence over these variables.
 `;
 
 function parseArgs(argv) {

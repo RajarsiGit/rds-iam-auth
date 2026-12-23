@@ -58,7 +58,7 @@ rds-iam-auth --host mydb.abc123.us-east-1.rds.amazonaws.com --user myuser --regi
 
 The generated token is printed to stdout. Errors and usage text go to stderr, with a non-zero exit code on failure.
 
-AWS credentials are resolved via the default AWS SDK v3 credential chain (environment variables, shared config/credentials file, EC2/ECS/Lambda role, etc.) — this package only generates the IAM auth token, it does not configure AWS credentials itself.
+AWS credentials are resolved as described in [AWS credentials](#aws-credentials). The CLI deliberately has no credential flags, since command-line arguments can leak through shell history and process listings.
 
 ## Programmatic usage
 
@@ -70,8 +70,29 @@ const token = await getRdsAuthToken({
   user: 'myuser',
   region: 'us-east-1', // optional, falls back to AWS_REGION / AWS_DEFAULT_REGION
   port: 5432,          // optional, defaults to 5432
+  credentials: {       // optional, falls back to the default AWS SDK credential chain
+    accessKeyId: '...',
+    secretAccessKey: '...',
+    sessionToken: '...', // required for temporary (STS/SSO) credentials
+  },
 });
 ```
+
+`credentials` also accepts an AWS SDK v3 credential provider function, e.g. `fromIni({ profile: 'dev' })` from `@aws-sdk/credential-providers`.
+
+## AWS credentials
+
+If you pass `credentials` to `getRdsAuthToken`, only those are used. An incomplete object throws an error rather than falling back to another source.
+
+Otherwise (and always for the CLI), the default AWS SDK v3 credential chain applies: environment variables, shared config/credentials file, EC2/ECS/Lambda role, etc. The environment variables are:
+
+| Variable | Description |
+| --- | --- |
+| `AWS_ACCESS_KEY_ID` | Access key ID |
+| `AWS_SECRET_ACCESS_KEY` | Secret access key |
+| `AWS_SESSION_TOKEN` | Session token, required for temporary credentials |
+
+If `AWS_PROFILE` is also set, the SDK uses the profile instead of these variables. Unset it to use them.
 
 ## Project structure
 
